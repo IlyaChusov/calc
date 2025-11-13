@@ -1,28 +1,42 @@
 Option Explicit
 
 Sub Рассчитать()
+    On Error GoTo ErrorExit
     
     speedUpMacros True
     
-    On Error GoTo ErrorExit
+    Const ERR_BASE As Long = vbObjectError + 513
+    
     '''''''''''''''
-    Dim sheetBrief As Worksheet, allBrands As New Collection, temp As Range, temp2 As Range, tmpStr As String, tempStr As String, plusBrandCell As Range, i As Integer
-    Set sheetBrief = ActiveWorkbook.Sheets("Бриф")
-    'Set temp = sheetBrief.UsedRange.Find("+ Бренд")
-    If temp Is Nothing Then Call Err.Raise(10, , "Не найдены бренды для добавления на листе Бриф")
-    tmpStr = temp.Address
-    allBrands.Add temp
-    Set temp = sheetBrief.UsedRange.FindNext
-    Do While True
-        Set temp = sheetBrief.UsedRange.FindNext(temp)
-        If temp.Address = tmpStr Then Exit Do
+    Dim wb As Workbook
+    Dim sheetBrief As Worksheet
+    Dim allBrands As New Collection
+    Dim temp As Range
+    Dim temp2 As Range
+    Dim tempStr As String
+    Dim plusBrandCell As Range
+    Dim i As Long
+    Dim firstBrandAddress As String
+    
+    Set wb = ThisWorkbook
+    Set sheetBrief = wb.Sheets("Бриф")
+    
+    Set temp = sheetBrief.UsedRange.Find(What:="+ Бренд", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then
+        Err.Raise ERR_BASE + 1, , "Не найдены бренды для добавления на листе 'Бриф'."
+    End If
+    
+    firstBrandAddress = temp.Address
+    Do
         allBrands.Add temp
-    Loop
+        Set temp = sheetBrief.UsedRange.FindNext(temp)
+        If temp Is Nothing Then Exit Do
+    Loop Until temp.Address = firstBrandAddress
     
     Dim startCellBook As Range, caBook As Object, brandBookName As String
     Set caBook = CreateObject("Scripting.Dictionary")
     Set startCellBook = sheetBrief.Cells(9, 5)
-    If startCellBook.Value <> "Бренд" Then Call Err.Raise(10, , "Не найдена область со справочником ЦА-Бренд")
+    If startCellBook.Value <> "Бренд" Then Err.Raise ERR_BASE + 23, , "Не найдена область со справочником ЦА-Бренд на листе 'Бриф'."
     Set startCellBook = startCellBook.Offset(1, 0)
     For i = 0 To 12
         brandBookName = Trim(startCellBook.Value)
@@ -33,46 +47,68 @@ Sub Рассчитать()
     Next i
     
     '''''''''''''''
-    Dim sheetTech As Worksheet, regionCellTech As Range
-    Set sheetTech = ActiveWorkbook.Sheets("тех")
-    Set regionCellTech = sheetTech.UsedRange.Find("Регион")
-    If regionCellTech Is Nothing Then Call Err.Raise(10, , "Не найдена стартовая ячейка с регионами на листе тех")
+    Dim sheetTech As Worksheet
+    Dim regionCellTech As Range
+    Set sheetTech = wb.Sheets("тех")
+    Set regionCellTech = sheetTech.UsedRange.Find(What:="Регион", LookIn:=xlValues, LookAt:=xlWhole)
+    If regionCellTech Is Nothing Then Err.Raise ERR_BASE + 2, , "Не найдена стартовая ячейка с регионами на листе 'тех'."
     
     '''''''''''''''
-    Dim sheetAff As Worksheet, startCellAff As Range
-    Set sheetAff = ActiveWorkbook.Sheets("Aff")
-    Set startCellAff = sheetAff.UsedRange.Find("город")
-    If startCellAff Is Nothing Then Call Err.Raise(10, , "Не найдена стартовая ячейка с городом на листе Aff")
+    Dim sheetAff As Worksheet
+    Dim startCellAff As Range
+    Set sheetAff = wb.Sheets("Aff")
+    Set startCellAff = sheetAff.UsedRange.Find(What:="город", LookIn:=xlValues, LookAt:=xlWhole)
+    If startCellAff Is Nothing Then Err.Raise ERR_BASE + 3, , "Не найдена стартовая ячейка с городом на листе 'Aff'."
     Set startCellAff = startCellAff.Offset(1, 0)
     Do While startCellAff <> ""
         Set startCellAff = startCellAff.Offset(1, 0)
     Loop
     
     '''''''''''''''
-    Dim sheetReach As Worksheet, startCellReach As Range
-    Set sheetReach = ActiveWorkbook.Sheets("Reach")
-    Set startCellReach = sheetReach.UsedRange.Find("город")
-    If startCellReach Is Nothing Then Call Err.Raise(10, , "Не найдена стартовая ячейка с городом на листе Reach")
+    Dim sheetReach As Worksheet
+    Dim startCellReach As Range
+    Set sheetReach = wb.Sheets("Reach")
+    Set startCellReach = sheetReach.UsedRange.Find(What:="город", LookIn:=xlValues, LookAt:=xlWhole)
+    If startCellReach Is Nothing Then Err.Raise ERR_BASE + 4, , "Не найдена стартовая ячейка с городом на листе 'Reach'."
     Set startCellReach = startCellReach.Offset(1, 0)
     Do While startCellReach <> ""
         Set startCellReach = startCellReach.Offset(1, 0)
     Loop
     
     '''''''''''''''
-    Dim sheetMP As Worksheet, startCellMP As Range, lastCellMP As Range, totalTVRColMP As Integer, canalKoefColMP As Integer, clientKoefColMP As Integer, priceBaseColMP As Integer, avTVRColMP As Integer, affColMP As Integer, splitColMP As Integer
-    Set sheetMP = ActiveWorkbook.Sheets("МП")
-    Set startCellMP = sheetMP.UsedRange.Find("Город")
-    totalTVRColMP = sheetMP.UsedRange.Find("total TVR ЦА").Column
-    Set temp = sheetMP.UsedRange.Find("Split")
-    If temp Is Nothing Then Call Err.Raise(10, , "Не найдена колонка Split на листе МП")
+    Dim sheetMP As Worksheet
+    Dim startCellMP As Range
+    Dim lastCellMP As Range
+    Dim totalTVRColMP As Long
+    Dim canalKoefColMP As Long
+    Dim clientKoefColMP As Long
+    Dim priceBaseColMP As Long
+    Dim avTVRColMP As Long
+    Dim affColMP As Long
+    Dim splitColMP As Long
+    Set sheetMP = wb.Sheets("МП")
+    Set startCellMP = sheetMP.UsedRange.Find(What:="Город", LookIn:=xlValues, LookAt:=xlWhole)
+    If startCellMP Is Nothing Then Err.Raise ERR_BASE + 5, , "Не найдена стартовая ячейка на листе 'МП'."
+    Set temp = sheetMP.UsedRange.Find(What:="total TVR ЦА", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 6, , "Не найдена колонка 'total TVR ЦА' на листе 'МП'."
+    totalTVRColMP = temp.Column
+    Set temp = sheetMP.UsedRange.Find(What:="Split", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 7, , "Не найдена колонка 'Split' на листе 'МП'."
     splitColMP = temp.Column
-    Set temp = sheetMP.UsedRange.Find("Бонус закладываем").Offset(0, -1)
+    Set temp = sheetMP.UsedRange.Find(What:="Бонус закладываем", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 8, , "Не найдена колонка 'Бонус закладываем' на листе 'МП'."
+    Set temp = temp.Offset(0, -1)
     canalKoefColMP = temp.Column
     clientKoefColMP = temp.Offset(0, -1).Column
-    priceBaseColMP = sheetMP.UsedRange.Find("Цена базовая", lookat:=xlPart).Column
-    avTVRColMP = sheetMP.UsedRange.Find("av TVR БА").Column
-    affColMP = sheetMP.UsedRange.Find("Aff").Column
-    If startCellMP Is Nothing Then Call Err.Raise(10, , "Не найдена стартовая ячейка на листе МП")
+    Set temp = sheetMP.UsedRange.Find(What:="Цена базовая", LookIn:=xlValues, LookAt:=xlPart)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 9, , "Не найдена колонка 'Цена базовая' на листе 'МП'."
+    priceBaseColMP = temp.Column
+    Set temp = sheetMP.UsedRange.Find(What:="av TVR БА", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 10, , "Не найдена колонка 'av TVR БА' на листе 'МП'."
+    avTVRColMP = temp.Column
+    Set temp = sheetMP.UsedRange.Find(What:="Aff", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 11, , "Не найдена колонка 'Aff' на листе 'МП'."
+    affColMP = temp.Column
     Set startCellMP = startCellMP.Offset(2, 0)
     Set lastCellMP = startCellMP
     Do While lastCellMP <> ""
@@ -81,29 +117,54 @@ Sub Рассчитать()
     Set lastCellMP = lastCellMP.Offset(-1, 0)
     
     '''''''''''''''
-    Dim sheetFlow As Worksheet, startRowFlow As Integer, tcppCell As Range, tcppFirstAdr As String, tcppPrevCol As Integer
-    Set sheetFlow = ActiveWorkbook.Sheets("FLOW")
+    Dim sheetFlow As Worksheet
+    Dim startRowFlow As Long
+    Dim tcppCell As Range
+    Dim tcppFirstAdr As String
+    Dim tcppPrevCol As Long
+    Set sheetFlow = wb.Sheets("FLOW")
     i = 0
-    For Each temp In sheetFlow.Range("D:D")
-        If i > 2000 Then Exit For
+    For Each temp In sheetFlow.Range("D1:D2000")
         If temp = "Budget total" Then
             startRowFlow = temp.Row + 1
             Exit For
         End If
         i = i + 1
     Next temp
+    If startRowFlow = 0 Then Err.Raise ERR_BASE + 12, , "Не найдена строка 'Budget total' на листе 'FLOW'."
     
     '''''''''''''''
-    Dim sheetSdelka As Worksheet, startCellSdelka As Range, lastCellSdelka As Range, newLastCellSdelka As Range, ccColSdelka As Integer, trpNacColSdelka As Integer, splitCaColSdelka As Integer, chronColSdelka As Integer, chronCoefColSdelka As Integer, affColSdelka As Integer
-    Set sheetSdelka = ActiveWorkbook.Sheets("СДЕЛКА")
-    Set startCellSdelka = sheetSdelka.UsedRange.Find("Город")
-    ccColSdelka = sheetSdelka.UsedRange.Find("Grp20 с наценкой на хрон").Offset(0, 1).Column
-    trpNacColSdelka = sheetSdelka.UsedRange.Find("Trp с наценкой на хрон").Column
-    splitCaColSdelka = sheetSdelka.UsedRange.Find("Сплит ЦА").Column
-    chronColSdelka = sheetSdelka.UsedRange.Find("Хрон", lookat:=xlWhole).Column
-    chronCoefColSdelka = sheetSdelka.UsedRange.Find("Коэф. на хрон", lookat:=xlWhole).Column
-    affColSdelka = sheetSdelka.UsedRange.Find("Aff").Column
-    If startCellSdelka Is Nothing Then Call Err.Raise(10, , "Не найдена стартовая ячейка на листе СДЕЛКА")
+    Dim sheetSdelka As Worksheet
+    Dim startCellSdelka As Range
+    Dim lastCellSdelka As Range
+    Dim newLastCellSdelka As Range
+    Dim ccColSdelka As Long
+    Dim trpNacColSdelka As Long
+    Dim splitCaColSdelka As Long
+    Dim chronColSdelka As Long
+    Dim chronCoefColSdelka As Long
+    Dim affColSdelka As Long
+    Set sheetSdelka = wb.Sheets("СДЕЛКА")
+    Set startCellSdelka = sheetSdelka.UsedRange.Find(What:="Город", LookIn:=xlValues, LookAt:=xlWhole)
+    If startCellSdelka Is Nothing Then Err.Raise ERR_BASE + 13, , "Не найдена стартовая ячейка на листе 'СДЕЛКА'."
+    Set temp = sheetSdelka.UsedRange.Find(What:="Grp20 с наценкой на хрон", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 14, , "Не найден столбец 'Grp20 с наценкой на хрон' на листе 'СДЕЛКА'."
+    ccColSdelka = temp.Offset(0, 1).Column
+    Set temp = sheetSdelka.UsedRange.Find(What:="Trp с наценкой на хрон", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 15, , "Не найден столбец 'Trp с наценкой на хрон' на листе 'СДЕЛКА'."
+    trpNacColSdelka = temp.Column
+    Set temp = sheetSdelka.UsedRange.Find(What:="Сплит ЦА", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 16, , "Не найден столбец 'Сплит ЦА' на листе 'СДЕЛКА'."
+    splitCaColSdelka = temp.Column
+    Set temp = sheetSdelka.UsedRange.Find(What:="Хрон", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 17, , "Не найден столбец 'Хрон' на листе 'СДЕЛКА'."
+    chronColSdelka = temp.Column
+    Set temp = sheetSdelka.UsedRange.Find(What:="Коэф. на хрон", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 18, , "Не найден столбец 'Коэф. на хрон' на листе 'СДЕЛКА'."
+    chronCoefColSdelka = temp.Column
+    Set temp = sheetSdelka.UsedRange.Find(What:="Aff", LookIn:=xlValues, LookAt:=xlWhole)
+    If temp Is Nothing Then Err.Raise ERR_BASE + 19, , "Не найден столбец 'Aff' на листе 'СДЕЛКА'."
+    affColSdelka = temp.Column
     Set startCellSdelka = startCellSdelka.Offset(2, 0)
     Set lastCellSdelka = startCellSdelka
     Do While lastCellSdelka <> ""
@@ -113,14 +174,16 @@ Sub Рассчитать()
     
     'Лист, с которого будут копироваться новые блоки
     Dim sheetCopy As Worksheet
-    Set sheetCopy = ActiveWorkbook.Sheets("Copy")
+    Set sheetCopy = wb.Sheets("Copy")
     
     
     
     
     
     Dim brandName As String, caName As String, caNum As String, regions_ As Range, regions As Collection, regionName As Variant, caAndBrand As String
-    Dim regionTargetTech As Range, regionTargetLastTech As Range, regionRowsTech As Integer
+    Dim regionTargetTech As Range
+    Dim regionTargetLastTech As Range
+    Dim regionRowsTech As Long
     Dim newLastCellMP As Range, oldLastCellMP As Range, arr As Variant
 '    Dim allBrandsOnFlow
 '    Set allBrandsOnFlow = CreateObject("Scripting.Dictionary")
@@ -143,7 +206,7 @@ Sub Рассчитать()
     Dim savedCellReach As Range, savedCellavTVRCA As Range, savedCellTotalTVR As Range, savedCellCanalCoef As Range, savedCellClientCoef As Range, savedCellPriceBase As Range, savedCellavTVRBA As Range, savedCellAff As Range
     Dim savedCellChronSdelka As Range, savedCellChronCoefSdelka As Range, savedCellTrpSumSdelka As Range
     Dim cellsWithErrorCollection As Collection
-    Dim check, caCell As Range, brandCell As Range, regionCell As Range, caNumAdr As String, regionAdr As String, chronsNot As New Collection, j As Integer, rowChronFlowNum As Integer, t As Variant
+    Dim check, caCell As Range, brandCell As Range, regionCell As Range, caNumAdr As String, regionAdr As String, chronsNot As New Collection, j As Long, rowChronFlowNum As Long, t As Variant
     For Each check In sheetBrief.CheckBoxes
         If check.Value = -4146 Then chronsNot.Add check.Caption
     Next check
@@ -171,14 +234,14 @@ Sub Рассчитать()
         Next temp
         
         For Each regionCell In regions
-            regionName = Trim(regionCell.Value)
+            regionName = Trim$(regionCell.Value)
+            If StrComp(regionName, "Регионы", vbTextCompare) = 0 Or Len(regionName) = 0 Then GoTo NextRegion
             regionAdr = "=" & sheetBrief.Name & "!" & regionCell.Address(False, False)
             
             
             
             
             'ЛИСТ ФЛОУ
-            If Trim(regionName) = "Регионы" Then regionName = ""
             For i = 0 To 20
                 sheetFlow.Rows(startRowFlow - 1).EntireRow.Insert
             Next i
@@ -207,8 +270,8 @@ Sub Рассчитать()
             Next check
             startRowFlow = startRowFlow + 21 - j
             
-            Set regionTargetTech = regionCellTech.EntireColumn.Find(regionName)
-            If regionTargetTech Is Nothing Then Call Err.Raise(10, , "Не найден нужный регион на листе тех")
+            Set regionTargetTech = regionCellTech.EntireColumn.Find(What:=regionName, LookIn:=xlValues, LookAt:=xlWhole)
+            If regionTargetTech Is Nothing Then Err.Raise ERR_BASE + 20, , "Не найден регион '" & regionName & "' на листе 'тех'."
             Set regionTargetLastTech = regionTargetTech
             Do While regionTargetLastTech.Value = regionName
                 Set regionTargetLastTech = regionTargetLastTech.Offset(1, 0)
@@ -359,8 +422,10 @@ Sub Рассчитать()
             End With
             Call correctBrokeFormula(sheetMP, sheetMP.Cells(lastCellMP.Row + 1, affColMP), savedCellAff, sheetMP.Range(sheetMP.Cells(lastCellMP.Row + 1, affColMP), sheetMP.Cells(newLastCellMP.Row - 1, affColMP)), cellsWithErrorCollection)
             
-            Dim naturalSplitMPCol As Integer
-            naturalSplitMPCol = sheetMP.UsedRange.Find("натуральный Split").Column
+            Dim naturalSplitMPCol As Long
+            Set temp = sheetMP.UsedRange.Find(What:="натуральный Split", LookIn:=xlValues, LookAt:=xlWhole)
+            If temp Is Nothing Then Err.Raise ERR_BASE + 21, , "Не найдена колонка 'натуральный Split' на листе 'МП'."
+            naturalSplitMPCol = temp.Column
             For Each temp In sheetMP.Range(sheetMP.Cells(newLastCellMP.Row, 1), sheetMP.Cells(newLastCellMP.Row, naturalSplitMPCol))
                 If InStr(temp.Formula, "=SUM(") <> 0 Then
                     temp.Formula = "=SUM(" & sheetMP.Cells(lastCellMP.Row + 1, temp.Column).Address(False, False) & ":" & sheetMP.Cells(newLastCellMP.Row - 1, temp.Column).Address(False, False) & ")"
@@ -425,7 +490,7 @@ Sub Рассчитать()
             sheetSdelka.Cells(lastCellSdelka.Row + 1, 4).Copy
             sheetSdelka.Range(sheetSdelka.Cells(lastCellSdelka.Row + 1, 5), newLastCellSdelka.Offset(-1, 5)).PasteSpecial xlPasteFormats
             
-            Dim itogoSdelkaCol As Integer
+            Dim itogoSdelkaCol As Long
             Set temp = sheetSdelka.Cells(1, sheetSdelka.UsedRange.Columns.Count)
             Do While temp = ""
                 Set temp = temp.Offset(0, -1)
@@ -525,10 +590,12 @@ Sub Рассчитать()
             Next temp
             
             Set lastCellSdelka = newLastCellSdelka
+NextRegion:
         Next regionCell
     Next plusBrandCell
         
-    Set tcppCell = sheetFlow.UsedRange.Find("TCPP")
+    Set tcppCell = sheetFlow.UsedRange.Find(What:="TCPP", LookIn:=xlValues, LookAt:=xlWhole)
+    If tcppCell Is Nothing Then Err.Raise ERR_BASE + 22, , "Не найдена ячейка с текстом 'TCPP' на листе 'FLOW'."
     tcppFirstAdr = tcppCell.Address
     If tcppPrevCol = 0 Then tcppPrevCol = tcppCell.Column - 1
     Do
@@ -544,10 +611,12 @@ Sub Рассчитать()
                 End If
             End If
         Next temp
-        Set tcppCell = sheetFlow.UsedRange.Find("TCPP", after:=tcppCell)
+        Set tcppCell = sheetFlow.UsedRange.Find(What:="TCPP", LookIn:=xlValues, LookAt:=xlWhole, After:=tcppCell)
+        If tcppCell Is Nothing Then Exit Do
     Loop While tcppCell.Address <> tcppFirstAdr
     
     
+    speedUpMacros False
     Exit Sub
     
 ErrorExit:
@@ -556,7 +625,8 @@ ErrorExit:
 End Sub
 
 Sub correctBrokeFormula(sheet As Worksheet, ByRef cell As Range, ByRef cellToCopy As Range, rangeToFill As Range, coll As Collection)
-    Dim tempStr As String, i As Integer
+    Dim tempStr As String
+    Dim i As Long
     i = 1
     If cellToCopy Is Nothing Then
         With cell
@@ -579,6 +649,8 @@ End Sub
 
 Sub speedUpMacros(yes As Boolean)
     Dim temp As Worksheet
+    Dim wb As Workbook
+    Set wb = ThisWorkbook
     With Application
         If yes Then
             .Calculation = xlManual
@@ -592,7 +664,7 @@ Sub speedUpMacros(yes As Boolean)
         End If
     End With
     
-    For Each temp In ActiveWorkbook.Worksheets
+    For Each temp In wb.Worksheets
         temp.EnableCalculation = Not yes
         temp.EnableFormatConditionsCalculation = Not yes
     Next temp
